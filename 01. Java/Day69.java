@@ -10,10 +10,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 class Product {
-    private int productId;
-    private String name;
+    private final int productId;
+    private final String name;
     private int stock;
-    private int price;
+    private final int price;
 
     public Product(int productId, String name, int stock, int price) {
         this.productId = productId;
@@ -36,7 +36,8 @@ class Product {
     }
     
     // 재고 조회
-    public int getStock() {
+    // - 쓰기가 synchronized면 읽기도 synchronized인게 좋다.
+    public synchronized int getStock() {
         return stock;
     }
     
@@ -44,6 +45,9 @@ class Product {
     // - 재고 감소 메서드는 여러 스레드가 동시에 호출해도 안전해야 한다.
     // - 재고 부족 시 예외 발생
     public synchronized void decreaseStock(int stock) {
+        if (stock <= 0) {
+            throw new IllegalArgumentException("주문 수량은 1개 이상이어야 합니다.");
+        }
         // 여러가지 로직을 보호해야한다 -> synchronized 사용
         if (this.stock < stock) {
             throw new IllegalArgumentException("재고가 부족합니다.");
@@ -77,7 +81,7 @@ class Order {
     public int getQuantity() {
         return quantity;
     }
-
+    
     public int getTotalPrice() {
         return totalPrice;
     }
@@ -102,52 +106,53 @@ class Order {
 
 // 주문 요청 처리
 class OrderRequest {
-    private Product product;
     // 재고 확인 및 차감
     // - 주문 성공 또는 실패 처리
     // - 재고가 부족하다면 주문은 실패처리
-    public Order processOrder(Order order) {
+    public Order processOrder(Order order, Product product) {
         try {
             product.decreaseStock(order.getQuantity());
+            order.setTotalPrice(order.getQuantity() * product.getPrice());
             order.setStatus(true);
             return order;
         }
         catch (IllegalArgumentException e) {
-            System.out.println("재고가 부족합니다.");
+            System.out.println(order.getOrderId() + "번 주문 " + e.getMessage());
             return order;
         }
-    }
-
-    public void setProduct(Product product) {
-        this.product = product;
     }
 }
 
 // 주문 통계 생성
 class OrderStatistics {
-    ConcurrentHashMap<Integer, Order> orderLog = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, Order> orderLog = new ConcurrentHashMap<>();
     private final AtomicInteger requestCount = new AtomicInteger(0);
     private final AtomicInteger successCount = new AtomicInteger(0);
-    private final AtomicInteger failCount = new AtomicInteger(0); 
+    private final AtomicInteger failCount = new AtomicInteger(0);
+    private final AtomicInteger requestQuantity = new AtomicInteger(0);
+    private final AtomicInteger successQuantity = new AtomicInteger(0);
+    private final AtomicInteger failQuantity = new AtomicInteger(0);
     private final AtomicLong totalRevenue = new AtomicLong(0);
-    
-    public ConcurrentHashMap<Integer, Order> getOrderLog() {
-        return orderLog;
-    }
 
     // 주문 결과 저장
     public void logging(Order order) {
         requestCount.incrementAndGet();
+        requestQuantity.addAndGet(order.getQuantity());
         if (order.getStatus()) {
-            
             successCount.incrementAndGet();
+            successQuantity.addAndGet(order.getQuantity());
             totalRevenue.addAndGet(order.getTotalPrice());
         }
         else {
             failCount.incrementAndGet();
+            failQuantity.addAndGet(order.getQuantity());
         }
         // orderId는 다른 객체에 의해 수정되지 않는다. 
         orderLog.put(order.getOrderId(), order);
+    }
+
+    public ConcurrentHashMap<Integer, Order> getOrderLog() {
+        return orderLog;
     }
 
     public int getRequestCount() {
@@ -164,6 +169,18 @@ class OrderStatistics {
 
     public long getTotalRevenue() {
         return totalRevenue.get();
+    }
+
+    public int getRequestQuantity() {
+        return requestQuantity.get();
+    }
+
+    public int getSuccessQuantity() {
+        return successQuantity.get();
+    }
+
+    public int getFailQuantity() {
+        return failQuantity.get();
     }
 }
 
@@ -182,16 +199,16 @@ class OrderService {
         List<Future<Order>> results = new ArrayList<>();
         try {
             for (Order order: orders) {
-                orderRequest.setProduct(findProductById(order.getProductId()));
+                Product product = findProductById(order.getProductId());
                 Future<Order> result = executor.submit(() -> {
-                    return orderRequest.processOrder(order);
+                    return orderRequest.processOrder(order, product);
                 });
-                System.out.println(order.getOrderId() + "번 주문 처리 완료");
                 results.add(result);
             }
+            loggingOrder(results);
         }
         catch (IllegalArgumentException e) {
-            System.out.println("재고가 부족합니다");
+            System.out.println(e.getMessage());
         }
         finally {
             executor.shutdown();
@@ -199,15 +216,23 @@ class OrderService {
     }
 
     private void loggingOrder(List<Future<Order>> results) {
-        for (Future<Order> result : results) {
-            try {
-                orderStatistics.logging(result.get());
-            } catch (InterruptedException e) {
-                System.out.println(e.getCause());
-            } catch (ExecutionException e) {
-                System.out.println(e.getCause());
+        List<CompletableFuture<Void>> logs = new ArrayList<>();
+        try {
+            for (Future<Order> result : results) {
+                Order order = result.get();
+                CompletableFuture<Void> log = CompletableFuture.runAsync(() -> {
+                    orderStatistics.logging(order);                    
+                });
+                logs.add(log);
+                System.out.println(order.getOrderId() + "번 주문 처리 완료");
             }
-        }
+            CompletableFuture.allOf(logs.toArray(new CompletableFuture[0])).join();
+        } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                System.out.println(e);
+        } catch (ExecutionException e) {
+                System.out.println(e.getCause());
+        }        
     }
 
     public Product findProductById(int productId) {
@@ -286,22 +311,53 @@ public class Day69 {
         orderService.requestOrder(orders);
         // - 정상적인 결과라면 다음 조건을 만족해야 한다.
         OrderStatistics orderStatistics = orderService.getOrderStatistics();
-        ConcurrentHashMap<Integer, Order> log = orderStatistics.getOrderLog();
         // - 1. 총 주문 수량은 150개
         System.out.println("총 주문: " + orderStatistics.getRequestCount());
-        // - 2. 주문 성공 수량의 합은 100개 이하
+        System.out.println("총 수량: " + orderStatistics.getRequestQuantity());
+        // - 2. 주문 성공 수량
         System.out.println("성공한 주문: " + orderStatistics.getSuccessCount());
-        System.out.println("성공한 수량: " + orderStatistics.getSuccessCount());
-        // - 3. 주문 실패 수량은 총 주문 수량 - 성공 수량
+        System.out.println("성공한 수량: " + orderStatistics.getSuccessQuantity());
+        // - 3. 주문 실패 수량
         System.out.println("실패한 주문: " + orderStatistics.getFailCount());
-        System.out.println("실패한 수량: " + orderStatistics.getSuccessCount());
-        // - 4. 최종 재고는 150개 - 성공 수량
+        System.out.println("실패한 수량: " + orderStatistics.getFailQuantity());
+        // - 4. 최종 재고는 100개 - 성공 수량
         // - 통계의 성공, 실패 수가 실제 결과와 일치
-        System.out.println("잔여 수량:" );
+        System.out.println("잔여 수량:" + products.get(0).getStock());
         // - 6. 판매 금액은 성공한 주문만 반영
         System.out.println("총매출: " + orderStatistics.getTotalRevenue());
+        System.out.println("===================================");
         // - 전체 결과의 일관성이 보장되는지 확인
-        
+        for (int i = 0; i < 100; i++) {
+            products = List.of(new Product(0, "모니터", 100, 100000));
+            orders = List.of(
+                new Order(0, 0, 30),
+                new Order(1, 0, 20),
+                new Order(2, 0, 40),
+                new Order(3, 0, 25),
+                new Order(4, 0, 35)
+            );
+            orderService = new OrderService(products);
+            orderService.requestOrder(orders);
+            orderStatistics = orderService.getOrderStatistics();
+
+            if (products.get(0).getStock() < 0) {
+                System.out.println("테스트 통과 실패, 재고가 음수");
+                return;
+            }
+            if (products.get(0).getStock() != (100 - orderStatistics.getSuccessQuantity())) {
+                System.out.println("테스트 통과 실패, 최종 재고 불일치");
+                System.out.println(i + "번 테스트, " + products.get(0).getStock() + "," + (100 - orderStatistics.getSuccessQuantity()));
+                return;
+            }
+            if ((orderStatistics.getSuccessQuantity() + orderStatistics.getFailQuantity()) != 150) {
+                System.out.println("테스트 통과 실패, 총 요청 수량 불일치");
+                System.out.println(i + "번 테스트, " + (orderStatistics.getSuccessQuantity() + orderStatistics.getFailQuantity()));
+                return;
+            }
+        }
+        System.out.println("100회 동시성 테스트 통과");
+
+
         // 도전 과제
         // 1. 작업 취소
         // - 주문 처리 작업에 일정 시간 제한을 둔다.
