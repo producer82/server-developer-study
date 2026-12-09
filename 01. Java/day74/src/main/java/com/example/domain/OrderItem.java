@@ -2,6 +2,7 @@ package com.example.domain;
 
 public class OrderItem {
     private final String productName;
+    private final int productId;
     private final int price;
     private final int quantity;
 
@@ -13,6 +14,7 @@ public class OrderItem {
             throw new IllegalArgumentException("주문 수량은 양수여야 합니다.");
         }
         this.productName = product.getName();
+        this.productId = product.getProductId();
         this.price = product.getPrice();
         this.quantity = quantity;
     }
@@ -31,5 +33,9 @@ public class OrderItem {
 
     public int getTotalPrice() {
         return quantity * price;
+    }
+
+    public int getProductId() {
+        return productId;
     }
 }
