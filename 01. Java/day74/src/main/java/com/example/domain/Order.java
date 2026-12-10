@@ -10,7 +10,7 @@ public class Order {
     private final LocalDateTime orderDate;
     private OrderStatus status;
 
-    public Order(int orderId, List<OrderItem> orderItems) {
+    public Order(int orderId, List<OrderItem> orderItems, LocalDateTime orderDate, OrderStatus status) {
         if (orderId < 0) {
             throw new IllegalArgumentException("주문 ID가 음수입니다.");
         }
@@ -19,8 +19,8 @@ public class Order {
         }
         this.orderId = orderId;
         this.orderItems = List.copyOf(orderItems);
-        this.orderDate = LocalDateTime.now();
-        this.status = OrderStatus.COMPLETED;
+        this.orderDate = orderDate;
+        this.status = status;
         this.totalPrice = orderItems.stream()
             .mapToInt(OrderItem::getTotalPrice)
             .sum();
@@ -33,7 +33,7 @@ public class Order {
     public List<OrderItem> getOrderItems() {
         return orderItems;
     }
-
+    
     public int getTotalPrice() {
         return totalPrice;
     }

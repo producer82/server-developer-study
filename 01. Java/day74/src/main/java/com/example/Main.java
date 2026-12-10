@@ -1,6 +1,14 @@
 package com.example;
 
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.example.domain.Order;
 import com.example.domain.Product;
+import com.example.service.FileService;
+import com.example.service.OrderService;
 import com.example.service.ProductService;
 
 public class Main 
@@ -11,48 +19,49 @@ public class Main
         productService.addProduct(new Product(
             0, "Monitor", 100000, 10
         ));
-        productService.addProduct(new Product(
-            1, "Keyboard", 50000, 20
-        ));
-        System.out.println(productService.getAllProducts());
-        productService.changePrice(0, 120000);
-        productService.changeStock(0, 5);
-        productService.deleteProduct(1);
-        System.out.println(productService.getAllProducts());
-        System.out.println(productService.findProduct(0).getPrice() + " " + productService.findProduct(0).getStock());
+
+        FileService fileService = new FileService();
 
         try {
-            productService.addProduct(new Product(
-                0, "Keyboard", 50000, 20
-            ));
-        }
-        catch (IllegalArgumentException e) {
+            fileService.saveProducts(productService.getAllProducts());
+        } catch (IOException e) {
             System.out.println(e.getMessage());
+            System.out.println("상품 저장 중 오류 발생");
         }
 
         try {
-            productService.findProduct(3);
+            List<Product> products = fileService.loadProducts();
+            products.forEach(product -> {
+                System.out.println(product.getProductId() + " " + product.getName() + " " + product.getPrice() + " " + product.getStock());
+            });
         }
-        catch (IllegalArgumentException e) {
+        catch (IOException e) {
             System.out.println(e.getMessage());
+            System.out.println("상품 불러오기 중 오류 발생");
         }
+
+        OrderService orderService = new OrderService(productService);
+        Map<Integer, Integer> requests = new HashMap<>();
+        requests.put(0,2);
+        orderService.createOrder(requests);
+        orderService.cancelOrder(0);
+
         try {
-            productService.deleteProduct(3);
-        }
-        catch (IllegalArgumentException e) {
+            fileService.saveOrders(orderService.getAllOrders());
+        } catch (IOException e) {
             System.out.println(e.getMessage());
+            System.out.println("주문 저장 중 오류 발생");
         }
+
         try {
-            productService.changeStock(0, -50);
-        }
-        catch (IllegalArgumentException e) {
+            List<Order> orders = fileService.loadOrders();
+            orders.forEach(order -> {
+                System.out.println(order.getOrderId() + " " + order.getOrderDate() + " " + order.getStatus() + " " + order.getTotalPrice());
+                System.out.println(order.getOrderItems());
+            });
+        } catch (IOException e) {
             System.out.println(e.getMessage());
-        }
-        try {
-            productService.changePrice(0, -5000);
-        }
-        catch (IllegalArgumentException e) {
-            System.out.println(e.getMessage());
+            System.out.println("주문 불러오기 중 오류 발생");
         }
     }
 }

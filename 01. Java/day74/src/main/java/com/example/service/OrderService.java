@@ -1,5 +1,6 @@
 package com.example.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,7 +46,7 @@ public class OrderService {
             productService.changeStock(productId, quantity * -1);
         });
         
-        orders.put(orderId, new Order(orderId, orderItems));
+        orders.put(orderId, new Order(orderId, orderItems, LocalDateTime.now(), OrderStatus.COMPLETED));
         orderId++;
     }
 

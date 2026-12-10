@@ -1,5 +1,8 @@
 package com.example.domain;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class OrderItem {
     private final String productName;
     private final int productId;
@@ -19,6 +22,26 @@ public class OrderItem {
         this.quantity = quantity;
     }
 
+    @JsonCreator
+    public OrderItem(String productName, int productId, int price, int quantity) {
+        if (productName == null || productName.isBlank()) {
+            throw new IllegalArgumentException("올바르지 않은 상품 이름입니다.");
+        }
+        if (productId < 0) {
+            throw new IllegalArgumentException("올바르지 않은 상품 ID입니다.");
+        }
+        if (price < 0) {
+            throw new IllegalArgumentException("올바르지 않은 가격입니다.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("올바르지 않은 수량입니다.");
+        }
+        this.productName = productName;
+        this.productId = productId;
+        this.price = price;
+        this.quantity = quantity;
+    }
+
     public String getProductName() {
         return productName;
     }
@@ -31,6 +54,7 @@ public class OrderItem {
         return quantity;
     }
 
+    @JsonIgnore
     public int getTotalPrice() {
         return quantity * price;
     }

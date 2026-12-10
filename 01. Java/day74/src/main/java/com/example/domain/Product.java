@@ -6,7 +6,7 @@ public class Product {
 
     private int price;
     private int stock;
-
+    
     public Product(int productId, String name, int price, int stock) {
         if (productId < 0) {
             throw new IllegalArgumentException("상품 ID가 음수입니다.");
