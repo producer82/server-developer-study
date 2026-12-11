@@ -34,8 +34,16 @@ public class ProductService {
     }
     
     public List<Product> getAllProducts() {
-        List<Product> products = new ArrayList<>(this.products.values());
-        return List.copyOf(products);
+        List<Product> products = new ArrayList<>();
+        for (Product product : this.products.values()) {
+            products.add(new Product(
+                product.getProductId(),
+                product.getName(),
+                product.getPrice(),
+                product.getStock()
+            ));
+        }
+        return products;
     }
 
     public void deleteProduct(int productId) {
@@ -57,11 +65,22 @@ public class ProductService {
         }
         
         Product product = products.get(productId);
+        if (quantity == 0) {
+            throw new IllegalArgumentException("올바르지 않은 수량입니다.");
+        }
         if (quantity > 0) {
             product.increaseStock(quantity);
         }
         if (quantity < 0) {
             product.decreaseStock(Math.abs(quantity));
         }
+    }
+
+    public void loadProducts(List<Product> products) {
+        this.products.clear();
+
+        products.forEach(product -> {
+            this.products.put(product.getProductId(), product);
+        });
     }
 }

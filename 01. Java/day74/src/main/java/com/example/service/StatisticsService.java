@@ -18,9 +18,6 @@ public class StatisticsService {
     
     public long getTotalRevenue() {
         List<Order> orders = orderService.getAllOrders();
-        if (orders.isEmpty()) {
-            return 0;
-        }
         return orders.stream()
             .filter(order -> order.getStatus() == OrderStatus.COMPLETED)
             .mapToLong(Order::getTotalPrice)
@@ -29,17 +26,11 @@ public class StatisticsService {
 
     public int getTotalOrderCount() {
         List<Order> orders = orderService.getAllOrders();
-        if (orders.isEmpty()) {
-            return 0;
-        }
         return orders.size();
     }
 
     public long getCompleteOrderCount() {
         List<Order> orders = orderService.getAllOrders();
-        if (orders.isEmpty()) {
-            return 0;
-        }
         return orders.stream()
             .filter(order -> order.getStatus() == OrderStatus.COMPLETED)
             .count();
@@ -47,9 +38,6 @@ public class StatisticsService {
 
     public long getCancelledOrderCount() {
         List<Order> orders = orderService.getAllOrders();
-        if (orders.isEmpty()) {
-            return 0;
-        }
         return orders.stream()
             .filter(order -> order.getStatus() == OrderStatus.CANCELLED)
             .count();
@@ -58,13 +46,13 @@ public class StatisticsService {
     public Optional<Integer> getBestSellingProduct() {
         List<Order> orders = orderService.getAllOrders();
 
-        Map<Integer, Integer> sales = orders.stream()
+        Map<Integer, Long> sales = orders.stream()
             .filter(order -> order.getStatus() == OrderStatus.COMPLETED)
             .map(Order::getOrderItems)
             .flatMap(List::stream)
             .collect(Collectors.groupingBy(
                 OrderItem::getProductId,
-                Collectors.summingInt(OrderItem::getQuantity)
+                Collectors.summingLong(OrderItem::getQuantity)
             ));
         
         // 가장 많이 팔린 상품의 productId를 반환

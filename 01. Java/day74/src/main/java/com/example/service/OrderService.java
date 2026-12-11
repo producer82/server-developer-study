@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 
 import com.example.domain.Order;
 import com.example.domain.OrderItem;
@@ -81,5 +82,16 @@ public class OrderService {
 
     public List<Order> getAllOrders() {
         return List.copyOf(orders.values());
+    }
+
+    public void loadOrders(List<Order> orders) {
+        this.orders.clear();
+
+        orders.forEach(order -> {
+            this.orders.put(order.getOrderId(), order);
+        });
+
+        OptionalInt lastId = orders.stream().mapToInt(Order::getOrderId).max();
+        lastId.ifPresentOrElse(id -> orderId = id + 1, () -> orderId = 0);
     }
 }

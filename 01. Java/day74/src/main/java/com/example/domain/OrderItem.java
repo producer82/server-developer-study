@@ -55,7 +55,7 @@ public class OrderItem {
     }
 
     @JsonIgnore
-    public int getTotalPrice() {
+    public long getTotalPrice() {
         return quantity * price;
     }
 

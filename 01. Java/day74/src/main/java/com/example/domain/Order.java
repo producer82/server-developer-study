@@ -6,7 +6,7 @@ import java.util.List;
 public class Order {
     private final int orderId;
     private final List<OrderItem> orderItems;
-    private final int totalPrice;
+    private final long totalPrice;
     private final LocalDateTime orderDate;
     private OrderStatus status;
 
@@ -17,12 +17,18 @@ public class Order {
         if (orderItems == null || orderItems.isEmpty()) {
             throw new IllegalArgumentException("주문 항목이 없습니다.");
         }
+        if (orderDate == null) {
+            throw new IllegalArgumentException("주문 날짜가 올바르지 않습니다.");
+        }
+        if (status == null) {
+            throw new IllegalArgumentException("주문 상태가 올바르지 않습니다.");
+        }
         this.orderId = orderId;
         this.orderItems = List.copyOf(orderItems);
         this.orderDate = orderDate;
         this.status = status;
         this.totalPrice = orderItems.stream()
-            .mapToInt(OrderItem::getTotalPrice)
+            .mapToLong(OrderItem::getTotalPrice)
             .sum();
     }
 
@@ -34,7 +40,7 @@ public class Order {
         return orderItems;
     }
     
-    public int getTotalPrice() {
+    public long getTotalPrice() {
         return totalPrice;
     }
 
@@ -52,5 +58,4 @@ public class Order {
         }
         this.status = OrderStatus.CANCELLED;
     }
-
 }
